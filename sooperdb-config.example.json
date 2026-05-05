@@ -1,0 +1,70 @@
+{
+  "connections": [
+    {
+      "name": "prod",
+      "type": "postgresql",
+      "connection_string": "${PG_PROD_URL}",
+      "access": "readonly",
+      "ssh": {
+        "host": "bastion.example.com",
+        "port": 22,
+        "user": "ubuntu",
+        "key_file": "${SSH_KEY_PATH}"
+      },
+      "options": {
+        "max_rows": 500,
+        "timeout_seconds": 30,
+        "schema": "public"
+      }
+    },
+    {
+      "name": "staging",
+      "type": "postgresql",
+      "connection_string": "${PG_STAGING_URL}",
+      "access": "readwrite",
+      "options": {
+        "max_rows": 200,
+        "timeout_seconds": 30
+      }
+    },
+    {
+      "name": "analytics",
+      "type": "mongodb",
+      "connection_string": "${MONGO_ANALYTICS_URL}",
+      "database": "analytics",
+      "access": "readonly",
+      "ssh": {
+        "host": "bastion.example.com",
+        "user": "ubuntu"
+      },
+      "options": {
+        "max_rows": 100,
+        "timeout_seconds": 30
+      }
+    },
+    {
+      "name": "warehouse",
+      "type": "bigquery",
+      "project_id": "my-gcp-project",
+      "access": "readonly",
+      "options": {
+        "max_rows": 1000,
+        "timeout_seconds": 60
+      }
+    },
+    {
+      "name": "assets",
+      "type": "gcs",
+      "project_id": "my-gcp-project",
+      "access": "readonly",
+      "options": {
+        "max_file_size_mb": 10
+      }
+    }
+  ],
+  "defaults": {
+    "max_rows": 100,
+    "timeout_seconds": 30,
+    "access": "readonly"
+  }
+}

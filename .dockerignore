@@ -1,0 +1,9 @@
+.venv/
+.git/
+__pycache__/
+*.pyc
+tests/
+*.md
+.tool-versions
+.env
+sooperdb-config*.json

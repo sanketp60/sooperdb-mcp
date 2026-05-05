@@ -1,0 +1,13 @@
+services:
+  sooperdb:
+    build: .
+    image: sooperdb-mcp
+    stdin_open: true
+    env_file:
+      - path: .env
+        required: false
+    volumes:
+      - ./sooperdb-config.json:/app/sooperdb-config.json:ro
+      - ~/.ssh:/root/.ssh:ro
+    environment:
+      SOOPERDB_CONFIG: /app/sooperdb-config.json

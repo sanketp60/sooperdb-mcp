@@ -1,0 +1,34 @@
+[project]
+name = "sooperdb-mcp"
+version = "0.1.0"
+description = "Unified MCP server for PostgreSQL, MongoDB, BigQuery, and Google Cloud Storage"
+requires-python = ">=3.11"
+dependencies = [
+    "mcp[cli]>=1.2.0",
+    "asyncpg>=0.30.0",
+    "motor>=3.6.0",
+    "google-cloud-bigquery>=3.25.0",
+    "google-cloud-storage>=2.18.0",
+    "asyncssh>=2.17.0",
+    "pydantic>=2.9.0",
+]
+
+[project.scripts]
+sooperdb-mcp = "sooperdb_mcp.server:main"
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/sooperdb_mcp"]
+
+[tool.pytest.ini_options]
+asyncio_mode = "auto"
+testpaths = ["tests"]
+
+[dependency-groups]
+dev = [
+    "pytest>=8.0",
+    "pytest-asyncio>=0.24.0",
+]
