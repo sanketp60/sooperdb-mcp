@@ -43,18 +43,38 @@ class SSHTunnel:
     def from_connection_string(cls, ssh_config: SSHConfig, connection_string: str) -> "SSHTunnel":
         """Create an SSHTunnel by parsing the remote host/port from a connection URI.
 
-        Supports postgresql:// and mongodb:// URIs.
+        Supports postgresql:// and mongodb:// URIs, including MongoDB replica set
+        URIs with multiple comma-separated hosts (tunnels to the first host).
         """
-        parsed = urlparse(connection_string)
-        host = parsed.hostname or "localhost"
-        # Default ports per scheme
         default_ports = {
             "postgresql": 5432,
             "postgres": 5432,
             "mongodb": 27017,
             "mongodb+srv": 27017,
         }
-        port = parsed.port or default_ports.get(parsed.scheme, 5432)
+
+        parsed = urlparse(connection_string)
+        scheme = parsed.scheme or ""
+
+        # MongoDB replica set URIs: mongodb://user:pass@host1:port,host2:port/db
+        # urlparse can't handle comma-separated hosts, so we extract the first one.
+        if "," in (parsed.netloc or ""):
+            # Get everything after @ (the hosts portion)
+            netloc = parsed.netloc or ""
+            at_idx = netloc.rfind("@")
+            hosts_part = netloc[at_idx + 1:] if at_idx >= 0 else netloc
+            # Take the first host from the comma-separated list
+            first_host_str = hosts_part.split(",")[0]
+            if ":" in first_host_str:
+                host, port_str = first_host_str.rsplit(":", 1)
+                port = int(port_str)
+            else:
+                host = first_host_str
+                port = default_ports.get(scheme, 27017)
+        else:
+            host = parsed.hostname or "localhost"
+            port = parsed.port or default_ports.get(scheme, 5432)
+
         return cls(ssh_config=ssh_config, remote_host=host, remote_port=port)
 
     async def start(self) -> int:
@@ -119,21 +139,29 @@ class SSHTunnel:
         """Rewrite a connection URI to use localhost:{local_port}.
 
         Preserves credentials, database name, and query parameters.
+        Handles MongoDB replica set URIs by replacing all hosts with localhost.
+        Strips replicaSet from query params since we're tunneling to one host.
         """
         parsed = urlparse(connection_string)
-        # Rebuild with localhost and the tunnel port
-        # Keep user:password if present
-        userinfo = ""
-        if parsed.username:
-            userinfo = parsed.username
-            if parsed.password:
-                userinfo += f":{parsed.password}"
-            userinfo += "@"
+        scheme = parsed.scheme or ""
 
-        rewritten = (
-            f"{parsed.scheme}://{userinfo}localhost:{local_port}"
-            f"{parsed.path}"
-        )
-        if parsed.query:
-            rewritten += f"?{parsed.query}"
+        # Extract userinfo (user:password@)
+        netloc = parsed.netloc or ""
+        at_idx = netloc.rfind("@")
+        if at_idx >= 0:
+            userinfo = netloc[: at_idx + 1]  # includes the @
+        else:
+            userinfo = ""
+
+        # For MongoDB replica sets, strip the replicaSet query param
+        # since we're tunneling to a single host
+        query = parsed.query
+        if "," in netloc and query:
+            import re
+            query = re.sub(r"replicaSet=[^&]*&?", "", query)
+            query = query.strip("&")
+
+        rewritten = f"{scheme}://{userinfo}localhost:{local_port}{parsed.path}"
+        if query:
+            rewritten += f"?{query}"
         return rewritten

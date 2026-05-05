@@ -120,13 +120,9 @@ class SooperDBConfig(BaseModel):
     defaults: DefaultsConfig = Field(default_factory=DefaultsConfig)
 
     @model_validator(mode="after")
-    def validate_unique_names(self) -> "SooperDBConfig":
-        names = [c.name for c in self.connections]
-        if len(names) != len(set(names)):
-            dupes = [n for n in names if names.count(n) > 1]
-            raise ValueError(f"Duplicate connection names: {set(dupes)}")
-
-        # Check for tool_prefix collisions (e.g., two PG connections named the same)
+    def validate_unique_prefixes(self) -> "SooperDBConfig":
+        # What matters is that tool prefixes don't collide.
+        # Same name across different types is fine (pg_prod vs mongo_prod).
         prefixes = [c.tool_prefix for c in self.connections]
         if len(prefixes) != len(set(prefixes)):
             dupes = [p for p in prefixes if prefixes.count(p) > 1]
