@@ -8,7 +8,6 @@ import sys
 from typing import TYPE_CHECKING, Any
 
 from google.cloud import bigquery
-from google.cloud.bigquery import QueryJobConfig
 
 from sooperdb_mcp.connectors.base import BaseConnector
 from sooperdb_mcp.types import ConnectionConfig, QueryResult
@@ -233,16 +232,14 @@ class BigQueryConnector(BaseConnector):
                 timeout_s = self.timeout_seconds
 
                 def _query() -> QueryResult:
-                    job_config = QueryJobConfig(
-                        timeout_ms=timeout_s * 1000,
-                    )
-                    query_job = self.client.query(sql, job_config=job_config)
+                    query_job = self.client.query(sql)
+                    result_iter = query_job.result(timeout=timeout_s)
 
                     rows_data: list[list[Any]] = []
                     columns: list[str] | None = None
                     total_rows: int = 0
 
-                    for row in query_job:
+                    for row in result_iter:
                         if columns is None:
                             columns = list(row.keys())
                         if len(rows_data) < max_rows:
@@ -289,17 +286,13 @@ class BigQueryConnector(BaseConnector):
                 )
 
                 def _sample() -> QueryResult:
-                    job_config = QueryJobConfig(
-                        timeout_ms=self.timeout_seconds * 1000,
-                    )
-                    query_job = self.client.query(
-                        sample_sql, job_config=job_config
-                    )
+                    query_job = self.client.query(sample_sql)
+                    result_iter = query_job.result(timeout=self.timeout_seconds)
 
                     rows_data: list[list[Any]] = []
                     columns: list[str] | None = None
 
-                    for row in query_job:
+                    for row in result_iter:
                         if columns is None:
                             columns = list(row.keys())
                         rows_data.append(list(row.values()))
