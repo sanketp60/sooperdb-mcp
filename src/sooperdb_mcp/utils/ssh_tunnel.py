@@ -153,15 +153,25 @@ class SSHTunnel:
         else:
             userinfo = ""
 
-        # For MongoDB replica sets, strip the replicaSet query param
-        # since we're tunneling to a single host
+        # For MongoDB replica sets, strip replicaSet and readPreference
+        # params since we're tunneling to a single host, and add
+        # directConnection=true so the driver doesn't try to discover
+        # other replica set members.
         query = parsed.query
-        if "," in netloc and query:
+        is_replica_set = "," in netloc
+        if is_replica_set and query:
             import re
             query = re.sub(r"replicaSet=[^&]*&?", "", query)
+            query = re.sub(r"readPreference=[^&]*&?", "", query)
             query = query.strip("&")
 
         rewritten = f"{scheme}://{userinfo}localhost:{local_port}{parsed.path}"
-        if query:
+        if is_replica_set:
+            # Add directConnection for tunneled replica set connections
+            if query:
+                rewritten += f"?{query}&directConnection=true"
+            else:
+                rewritten += "?directConnection=true"
+        elif query:
             rewritten += f"?{query}"
         return rewritten
