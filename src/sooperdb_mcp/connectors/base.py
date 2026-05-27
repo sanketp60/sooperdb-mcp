@@ -48,6 +48,25 @@ class BaseConnector(ABC):
     def timeout_seconds(self) -> int:
         return self.config.options.timeout_seconds
 
+    async def reconnect(self) -> None:
+        """Force a full reconnect: tear down and re-establish everything."""
+        print(
+            f"[sooperdb] Reconnecting '{self.name}'...",
+            file=sys.stderr,
+        )
+        self._connected = False
+        try:
+            await self.disconnect()
+        except Exception:
+            pass
+        if self._tunnel:
+            try:
+                await self._tunnel.stop()
+            except Exception:
+                pass
+            self._tunnel = None
+        await self.ensure_connected()
+
     async def ensure_connected(self) -> None:
         """Lazy connection: connect on first tool call."""
         if self._connected:
@@ -73,9 +92,23 @@ class BaseConnector(ABC):
         await self.connect()
         self._connected = True
 
-    async def _run_with_timeout(self, coro: Any) -> Any:
-        """Wrap an async operation with the configured timeout."""
-        return await asyncio.wait_for(coro, timeout=self.timeout_seconds)
+    async def _run_with_timeout(self, coro: Any, _retried: bool = False) -> Any:
+        """Wrap an async operation with the configured timeout.
+
+        On connection errors, attempts one automatic reconnect and retry.
+        """
+        try:
+            return await asyncio.wait_for(coro, timeout=self.timeout_seconds)
+        except (ConnectionError, OSError) as exc:
+            if _retried:
+                raise
+            print(
+                f"[sooperdb] Connection error on '{self.name}': {exc}. "
+                "Attempting reconnect...",
+                file=sys.stderr,
+            )
+            await self.reconnect()
+            raise  # Let the caller retry with a fresh connection
 
     @abstractmethod
     async def connect(self) -> None:
